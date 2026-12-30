@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crimson Hero Cape -->
+    <path
+        android:fillColor="#FF4757"
+        android:strokeColor="#182038"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:pathData="M34,62 L24,84 L84,84 L74,62 Z" />
+    <!-- Yellow Hero Tunic -->
+    <path
+        android:fillColor="#FFFDF8"
+        android:strokeColor="#182038"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:pathData="M39,62 L69,62 L72,84 L36,84 Z" />
+    <!-- Cute Chibi Bald Hero Head -->
+    <path
+        android:fillColor="#FFE5C4"
+        android:strokeColor="#182038"
+        android:strokeWidth="3.5"
+        android:pathData="M54,24 A20,20 0 1,1 53.99,24 Z" />
+    <!-- Shine dot on head -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,30 A4,2.5 0 1,1 44.99,30 Z" />
+    <!-- Calm Anime Eyes -->
+    <path
+        android:fillColor="#182038"
+        android:pathData="M46,44 A2.6,2.6 0 1,1 45.99,44 Z" />
+    <path
+        android:fillColor="#182038"
+        android:pathData="M62,44 A2.6,2.6 0 1,1 61.99,44 Z" />
+    <!-- Cheerful Tiny Smile -->
+    <path
+        android:strokeColor="#182038"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M49,51 Q54,55 59,51" />
+    <!-- Red Glove Fist -->
+    <path
+        android:fillColor="#FF4757"
+        android:strokeColor="#182038"
+        android:strokeWidth="3"
+        android:pathData="M74,68 A7.5,7.5 0 1,1 73.99,68 Z" />
+</vector>

@@ -1,0 +1,32 @@
+# Gradle & Android
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Kotlin Multiplatform / iOS / Xcode
+iosApp/iosApp.xcworkspace/xcuserdata/
+iosApp/iosApp.xcodeproj/xcuserdata/
+iosApp/iosApp.xcodeproj/project.xcworkspace/xcuserdata/
+iosApp/Pods/
+iosApp/.gradle/
+*.xcuserstate
+DerivedData/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*~
+*.swp
+
+# Logs & Scratch
+*.log
+tmp/
