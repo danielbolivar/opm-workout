@@ -1,9 +1,19 @@
 package com.opmworkout.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -48,6 +61,7 @@ import com.opmworkout.ui.components.OpmPillBadge
 import com.opmworkout.ui.components.OpmTactileButton
 import com.opmworkout.ui.components.SparkleStarIcon
 import com.opmworkout.ui.components.TrophyIcon
+import com.opmworkout.ui.theme.OpmMotion
 import com.opmworkout.ui.theme.OpmTheme
 import org.jetbrains.compose.resources.painterResource
 
@@ -59,6 +73,7 @@ fun VictorySheetOverlay(
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
+    val reduceMotion = OpmTheme.reduceMotion
     val levelSpec = WorkoutCatalog.level(victory.level)
 
     Box(
@@ -241,22 +256,46 @@ fun VictorySheetOverlay(
                                 )
                             }
                             val chipShape = RoundedCornerShape(14.dp)
+                            val chipInteraction = remember { MutableInteractionSource() }
+                            val chipPressed by chipInteraction.collectIsPressedAsState()
+                            val chipScale by animateFloatAsState(
+                                targetValue = if (chipPressed) 0.93f else 1f,
+                                animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+                                label = "effortChipScale",
+                            )
+                            val bg by animateColorAsState(
+                                targetValue = if (isSelected) activeBg else tintBg,
+                                animationSpec = if (reduceMotion) tween(0) else tween(180),
+                                label = "effortChipBg",
+                            )
+                            val borderCol by animateColorAsState(
+                                targetValue = if (isSelected) colors.borderInk else accentBorder,
+                                animationSpec = if (reduceMotion) tween(0) else tween(180),
+                                label = "effortChipBorder",
+                            )
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp)
+                                    .graphicsLayer {
+                                        scaleX = chipScale
+                                        scaleY = chipScale
+                                    }
                                     .clip(chipShape)
-                                    .background(if (isSelected) activeBg else tintBg)
+                                    .background(bg)
                                     .border(
                                         width = if (isSelected) 2.dp else 1.5.dp,
-                                        color = if (isSelected) colors.borderInk else accentBorder,
+                                        color = borderCol,
                                         shape = chipShape,
                                     )
                                     .semantics {
                                         role = Role.RadioButton
                                         selected = isSelected
                                     }
-                                    .clickable { store.submitEffortRating(rating) }
+                                    .clickable(
+                                        interactionSource = chipInteraction,
+                                        indication = null,
+                                    ) { store.submitEffortRating(rating) }
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -273,31 +312,44 @@ fun VictorySheetOverlay(
                 }
             }
 
-            // Co-Pilot Level Proposal OR Reassuring Response After Check-In
-            val coPilot = victory.coPilotAfterRating
-            if (coPilot != null) {
-                OpmCoPilotCard(
-                    recommendation = coPilot,
-                    onAccept = { store.acceptCoPilotLevelChange() },
-                    onStay = { store.snoozeCoPilotRecommendation() },
-                )
-            } else if (victory.selectedEffort != null) {
-                val note = when (victory.selectedEffort) {
-                    EffortRating.TOO_EASY -> "Logged! Keep stacking clean sessions — Co-Pilot will offer a Level Up once your joints have built a steady base."
-                    EffortRating.JUST_RIGHT -> "Sweet spot! Clean form and steady effort is where real hero strength compounds."
-                    EffortRating.TOUGH -> "Respect for finishing strong! Hydrate, rest well, and remember you can stay here or adjust level anytime."
-                }
-                OpmFlatCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = colors.matchaMintTint,
-                    borderColor = colors.matchaMint,
-                ) {
-                    Text(
-                        text = note,
-                        style = typography.body,
-                        color = colors.ink,
-                        modifier = Modifier.padding(14.dp),
-                    )
+            // Co-Pilot Level Proposal OR Reassuring Response After Check-In (smooth animateContentSize)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (reduceMotion) Modifier else Modifier.animateContentSize(OpmMotion.CardExpandSpring),
+                    ),
+            ) {
+                AnimatedContent(
+                    targetState = Pair(victory.coPilotAfterRating, victory.selectedEffort),
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
+                    label = "victoryEffortResponse",
+                ) { (coPilot, selectedEffort) ->
+                    if (coPilot != null) {
+                        OpmCoPilotCard(
+                            recommendation = coPilot,
+                            onAccept = { store.acceptCoPilotLevelChange() },
+                            onStay = { store.snoozeCoPilotRecommendation() },
+                        )
+                    } else if (selectedEffort != null) {
+                        val note = when (selectedEffort) {
+                            EffortRating.TOO_EASY -> "Logged! Keep stacking clean sessions — Co-Pilot will offer a Level Up once your joints have built a steady base."
+                            EffortRating.JUST_RIGHT -> "Sweet spot! Clean form and steady effort is where real hero strength compounds."
+                            EffortRating.TOUGH -> "Respect for finishing strong! Hydrate, rest well, and remember you can stay here or adjust level anytime."
+                        }
+                        OpmFlatCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            backgroundColor = colors.matchaMintTint,
+                            borderColor = colors.matchaMint,
+                        ) {
+                            Text(
+                                text = note,
+                                style = typography.body,
+                                color = colors.ink,
+                                modifier = Modifier.padding(14.dp),
+                            )
+                        }
+                    }
                 }
             }
 

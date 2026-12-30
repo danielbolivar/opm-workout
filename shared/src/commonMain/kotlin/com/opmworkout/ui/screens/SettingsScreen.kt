@@ -1,8 +1,18 @@
 package com.opmworkout.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +38,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -45,6 +58,7 @@ import com.opmworkout.domain.GITHUB_REPO_OWNER
 import com.opmworkout.domain.ThemeMode
 import com.opmworkout.domain.UpdateCheckState
 import com.opmworkout.domain.formatReminderTime
+import com.opmworkout.platform.PlatformBackHandler
 import com.opmworkout.ui.components.CheckmarkIcon
 import com.opmworkout.ui.components.MinusIcon
 import com.opmworkout.ui.components.OpmButtonVariant
@@ -55,6 +69,7 @@ import com.opmworkout.ui.components.OpmTactileButton
 import com.opmworkout.ui.components.PadlockIcon
 import com.opmworkout.ui.components.PlusIcon
 import com.opmworkout.ui.components.UpdateArrowIcon
+import com.opmworkout.ui.theme.OpmMotion
 import com.opmworkout.ui.theme.OpmTheme
 
 @Composable
@@ -62,13 +77,19 @@ fun SettingsScreen(
     state: OpmUiState,
     store: OpmAppStore,
     modifier: Modifier = Modifier,
+    onRequestThemeChange: (ThemeMode, Offset) -> Unit = { mode, _ -> store.setThemeMode(mode) },
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
+    val reduceMotion = OpmTheme.reduceMotion
     val prefs = state.preferences
 
     // 0 = closed, 1 = first confirmation, 2 = final confirmation
     var resetDialogStep by rememberSaveable { mutableIntStateOf(0) }
+
+    PlatformBackHandler(enabled = resetDialogStep > 0) {
+        resetDialogStep = 0
+    }
 
     LazyColumn(
         modifier = modifier
@@ -78,25 +99,13 @@ fun SettingsScreen(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Header
+        // Header (clean title only — version appears once in the In-App Updates / App Info card)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Settings",
-                    style = typography.display,
-                    color = colors.ink,
-                )
-                OpmPillBadge(
-                    text = "v${state.appVersion}",
-                    backgroundColor = colors.surfaceTint,
-                    contentColor = colors.inkMuted,
-                    borderColor = colors.borderSoft,
-                )
-            }
+            Text(
+                text = "Settings",
+                style = typography.display,
+                color = colors.ink,
+            )
         }
 
         // 1. Permanently Locked Rest Days Card (Crimson tint + Padlock, non-editable!)
@@ -151,7 +160,13 @@ fun SettingsScreen(
         item {
             SettingsSectionHeader(title = "Notifications & Feel")
             Spacer(Modifier.height(8.dp))
-            OpmFlatCard(modifier = Modifier.fillMaxWidth()) {
+            OpmFlatCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (reduceMotion) Modifier else Modifier.animateContentSize(OpmMotion.CardExpandSpring),
+                    ),
+            ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SettingsSwitchRow(
                         title = "Daily Reminder",
@@ -160,7 +175,11 @@ fun SettingsScreen(
                         onCheckedChange = { store.setNotificationsEnabled(it) },
                     )
 
-                    if (prefs.notificationsEnabled) {
+                    AnimatedVisibility(
+                        visible = prefs.notificationsEnabled,
+                        enter = fadeIn(tween(180)) + expandVertically(),
+                        exit = fadeOut(tween(140)) + shrinkVertically(),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -241,6 +260,9 @@ fun SettingsScreen(
                             ),
                             selected = prefs.themeMode,
                             onSelect = { store.setThemeMode(it) },
+                            onSelectWithOrigin = { mode, origin ->
+                                onRequestThemeChange(mode, origin)
+                            },
                         )
                     }
                 }
@@ -418,7 +440,11 @@ private fun InAppUpdateCard(
     val updateState = state.updateState
 
     OpmFlatCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (OpmTheme.reduceMotion) Modifier else Modifier.animateContentSize(OpmMotion.CardExpandSpring),
+            ),
         backgroundColor = if (updateState is UpdateCheckState.UpdateAvailable) colors.zCitySkyTint else colors.surface,
         borderColor = if (updateState is UpdateCheckState.UpdateAvailable) colors.zCitySky else colors.borderSoft,
         borderWidth = if (updateState is UpdateCheckState.UpdateAvailable) 2.dp else 1.5.dp,
@@ -638,9 +664,21 @@ private fun StepCircleButton(
     icon: @Composable () -> Unit,
 ) {
     val colors = OpmTheme.colors
+    val reduceMotion = OpmTheme.reduceMotion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+        label = "stepCircleScale",
+    )
     Box(
         modifier = Modifier
             .size(34.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.5.dp, colors.borderSoft, CircleShape)
@@ -648,7 +686,11 @@ private fun StepCircleButton(
                 contentDescription = contentDesc
                 role = Role.Button
             }
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         icon()

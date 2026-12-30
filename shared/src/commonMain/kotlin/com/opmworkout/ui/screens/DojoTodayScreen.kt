@@ -60,6 +60,9 @@ fun DojoTodayScreen(
     state: OpmUiState,
     store: OpmAppStore,
     modifier: Modifier = Modifier,
+    onNavigateToZCity: () -> Unit = {},
+    onOpenRestOathSheet: () -> Unit = {},
+    onOpenStreakSheet: () -> Unit = {},
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
@@ -85,7 +88,7 @@ fun DojoTodayScreen(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // 1. Top Status Bar: Level & District + Locked Rest Days + Streak Flame
+        // 1. Top Status Bar: Interactive Level & District + Rest Oath + Streak Flame Pills
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -101,6 +104,12 @@ fun DojoTodayScreen(
                         backgroundColor = colors.heroGold,
                         contentColor = colors.heroGoldInk,
                         borderColor = colors.borderInk,
+                        trailingIcon = { tint -> ChevronRightIcon(tint = tint, size = 12.dp) },
+                        contentDescription = "Level ${level.level} ${level.district.name}. Open Z-City Map",
+                        onClick = {
+                            store.triggerLightTick()
+                            onNavigateToZCity()
+                        },
                     )
                 }
 
@@ -108,17 +117,27 @@ fun DojoTodayScreen(
                     text = restDaysCompact,
                     backgroundColor = colors.zCitySkyTint,
                     contentColor = colors.skyOnTint,
-                    borderColor = colors.zCitySky.copy(alpha = 0.55f),
+                    borderColor = colors.zCitySky.copy(alpha = 0.7f),
                     leadingIcon = { tint -> PadlockIcon(tint = tint, size = 13.dp) },
+                    contentDescription = "Locked rest days. Open Rest Day Oath details",
+                    onClick = {
+                        store.triggerLightTick()
+                        onOpenRestOathSheet()
+                    },
                 )
 
                 OpmPillBadge(
                     text = "${state.streak.currentStreak}",
                     backgroundColor = colors.streakRedTint,
                     contentColor = colors.redOnTint,
-                    borderColor = colors.streakRed.copy(alpha = 0.55f),
+                    borderColor = colors.streakRed.copy(alpha = 0.7f),
                     leadingIcon = { tint ->
                         FlameIcon(tint = tint, size = 15.dp, innerTint = colors.heroGold)
+                    },
+                    contentDescription = "${state.streak.currentStreak} day streak. Open Streak details",
+                    onClick = {
+                        store.triggerLightTick()
+                        onOpenStreakSheet()
                     },
                 )
             }
@@ -139,19 +158,18 @@ fun DojoTodayScreen(
                     borderWidth = 2.5.dp,
                     borderColor = colors.borderInk,
                 ) {
-                    // Earned Milestones count badge (top-right)
+                    // Earned Milestones count tag (top-right, read-only calm overlay)
                     OpmPillBadge(
                         text = "${state.unlockedMilestones.size}/${state.allMilestones.size}",
                         backgroundColor = colors.sceneOverlayDark,
                         contentColor = colors.heroGold,
-                        borderColor = colors.heroGold,
                         leadingIcon = { tint -> TrophyIcon(tint = tint, size = 14.dp) },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp),
                     )
 
-                    // Floating Quest Progress overlay (bottom-left)
+                    // Floating Quest Progress status tag (bottom-left, read-only calm overlay)
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -167,7 +185,6 @@ fun DojoTodayScreen(
                             },
                             backgroundColor = if (isTodayFullyDone) colors.matchaMint else colors.sceneOverlayDark,
                             contentColor = Color(0xFFFFFFFF),
-                            borderColor = if (isTodayFullyDone) colors.borderInk else colors.heroGold,
                             leadingIcon = { tint ->
                                 if (isTodayFullyDone) {
                                     CheckmarkIcon(tint = tint, size = 14.dp)
@@ -351,7 +368,6 @@ private fun CozyRestSanctuaryHero(state: OpmUiState) {
                 text = "LOCKED REST DAY",
                 backgroundColor = colors.matchaMint,
                 contentColor = colors.onAccentWhite,
-                borderColor = colors.borderInk,
                 leadingIcon = { tint -> PadlockIcon(tint = tint, size = 13.dp) },
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -362,7 +378,6 @@ private fun CozyRestSanctuaryHero(state: OpmUiState) {
                 text = "STREAK PROTECTED",
                 backgroundColor = colors.sceneOverlayDark,
                 contentColor = colors.matchaMint,
-                borderColor = colors.matchaMint,
                 leadingIcon = { tint -> CheckmarkIcon(tint = tint, size = 13.dp) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

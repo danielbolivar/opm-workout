@@ -1,6 +1,6 @@
 package com.opmworkout.domain
 
-const val APP_VERSION: String = "1.0.0"
+const val APP_VERSION: String = "1.1.0"
 const val GITHUB_REPO_OWNER: String = "danielbolivar"
 const val GITHUB_REPO_NAME: String = "opm-workout"
 const val GITHUB_LATEST_RELEASE_URL: String =

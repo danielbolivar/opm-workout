@@ -4,47 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Crimson Hero Cape -->
+    <!-- M3 Minimalist Impact Fist: Left Finger -->
     <path
-        android:fillColor="#FF4757"
-        android:strokeColor="#182038"
-        android:strokeWidth="3.5"
-        android:strokeLineJoin="round"
-        android:pathData="M34,62 L24,84 L84,84 L74,62 Z" />
-    <!-- Yellow Hero Tunic -->
+        android:fillColor="#14182B"
+        android:pathData="M31.5,38.6 A6.4,6.4 0 0,1 44.3,38.6 L44.3,50.8 A6.4,6.4 0 0,1 31.5,50.8 Z" />
+    <!-- Middle Finger (Tallest) -->
     <path
-        android:fillColor="#FFFDF8"
-        android:strokeColor="#182038"
-        android:strokeWidth="3.5"
-        android:strokeLineJoin="round"
-        android:pathData="M39,62 L69,62 L72,84 L36,84 Z" />
-    <!-- Cute Chibi Bald Hero Head -->
+        android:fillColor="#14182B"
+        android:pathData="M47.6,33.4 A6.4,6.4 0 0,1 60.4,33.4 L60.4,47.0 Q60.4,48.5 58.9,48.5 L54.0,48.5 Q51.0,48.5 48.9,49.5 Q47.6,50.0 47.6,48.6 Z" />
+    <!-- Right Finger -->
     <path
-        android:fillColor="#FFE5C4"
-        android:strokeColor="#182038"
-        android:strokeWidth="3.5"
-        android:pathData="M54,24 A20,20 0 1,1 53.99,24 Z" />
-    <!-- Shine dot on head -->
+        android:fillColor="#14182B"
+        android:pathData="M63.7,38.6 A6.4,6.4 0 0,1 76.5,38.6 L76.5,53.2 Q76.5,54.8 75.1,53.9 Q70.0,50.0 64.9,49.1 Q63.7,48.9 63.7,47.5 Z" />
+    <!-- Curled-Thumb U-Palm -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M45,30 A4,2.5 0 1,1 44.99,30 Z" />
-    <!-- Calm Anime Eyes -->
-    <path
-        android:fillColor="#182038"
-        android:pathData="M46,44 A2.6,2.6 0 1,1 45.99,44 Z" />
-    <path
-        android:fillColor="#182038"
-        android:pathData="M62,44 A2.6,2.6 0 1,1 61.99,44 Z" />
-    <!-- Cheerful Tiny Smile -->
-    <path
-        android:strokeColor="#182038"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:pathData="M49,51 Q54,55 59,51" />
-    <!-- Red Glove Fist -->
-    <path
-        android:fillColor="#FF4757"
-        android:strokeColor="#182038"
-        android:strokeWidth="3"
-        android:pathData="M74,68 A7.5,7.5 0 1,1 73.99,68 Z" />
+        android:fillColor="#14182B"
+        android:pathData="M31.5,59.8 Q31.5,58.4 32.8,59.1 Q37.9,61.6 43.0,59.1 Q44.3,58.4 44.3,59.8 L44.3,66.4 Q44.3,68.4 46.3,68.4 L61.8,68.4 A1.8,1.8 0 0,0 61.8,64.8 L54.0,64.8 A6.4,6.4 0 1,1 54.0,52.0 L61.2,52.0 A15.3,14.5 0 0,1 76.5,66.5 A14.5,14.5 0 0,1 62.0,81.0 L46.0,81.0 A14.5,14.5 0 0,1 31.5,66.5 Z" />
 </vector>

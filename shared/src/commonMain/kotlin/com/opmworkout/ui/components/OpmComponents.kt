@@ -1,6 +1,7 @@
 package com.opmworkout.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -24,6 +25,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,8 +57,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.opmworkout.data.AppTab
 import com.opmworkout.domain.CoPilotRecommendation
@@ -78,7 +84,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 enum class OpmButtonVariant {
@@ -381,7 +389,8 @@ fun OpmHoldCommitButton(
 }
 
 /**
- * STRICTLY ICON-ONLY floating rounded-pill bottom navigation dock.
+ * STRICTLY ICON-ONLY floating rounded-pill bottom navigation dock with a fluid gliding
+ * Hero Gold pill tracking `pagerState.currentPage + pagerState.currentPageOffsetFraction`.
  * Zero text labels anywhere inside! Full accessibility contentDescription + >=48dp touch targets.
  */
 @Composable
@@ -389,9 +398,23 @@ fun OpmIconDock(
     currentTab: AppTab,
     onSelectTab: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
+    pagerPosition: Float = currentTab.ordinal.toFloat(),
 ) {
     val colors = OpmTheme.colors
     val reduceMotion = OpmTheme.reduceMotion
+    val density = LocalDensity.current
+
+    val itemWidth = 64.dp
+    val itemHeight = 48.dp
+    val itemSpacing = 8.dp
+    val stepPx = with(density) { (itemWidth + itemSpacing).toPx() }
+
+    val effectivePos = if (reduceMotion) {
+        currentTab.ordinal.toFloat()
+    } else {
+        pagerPosition.coerceIn(0f, (AppTab.entries.size - 1).toFloat())
+    }
+    val transitionFraction = (abs(effectivePos - effectivePos.roundToInt()) * 2f).coerceIn(0f, 1f)
 
     Box(
         modifier = modifier
@@ -404,33 +427,59 @@ fun OpmIconDock(
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DockIconButton(
-                selected = currentTab == AppTab.DOJO,
-                contentDesc = "Pocket Dojo",
-                reduceMotion = reduceMotion,
-                onClick = { onSelectTab(AppTab.DOJO) },
-            ) { tint, isSelected ->
-                HomeDojoIcon(tint = tint, size = 24.dp, filled = isSelected)
-            }
-            DockIconButton(
-                selected = currentTab == AppTab.ZCITY,
-                contentDesc = "Z-City Map and History",
-                reduceMotion = reduceMotion,
-                onClick = { onSelectTab(AppTab.ZCITY) },
-            ) { tint, isSelected ->
-                ZCityMapIcon(tint = tint, size = 24.dp, filled = isSelected)
-            }
-            DockIconButton(
-                selected = currentTab == AppTab.SETTINGS,
-                contentDesc = "Settings",
-                reduceMotion = reduceMotion,
-                onClick = { onSelectTab(AppTab.SETTINGS) },
-            ) { tint, isSelected ->
-                SettingsGearIcon(tint = tint, size = 24.dp, filled = isSelected)
+        Box {
+            // Gliding Hero Gold active pill with subtle liquid stretch during horizontal swipe
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(x = (effectivePos * stepPx).roundToInt(), y = 0)
+                    }
+                    .size(width = itemWidth, height = itemHeight)
+                    .graphicsLayer {
+                        if (!reduceMotion) {
+                            scaleX = 1f + transitionFraction * 0.10f
+                            scaleY = 1f - transitionFraction * 0.04f
+                        }
+                    }
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.heroGold),
+            )
+
+            // Foreground 3 Icon-Only Touch Targets
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DockIconButton(
+                    tabIndex = AppTab.DOJO.ordinal,
+                    pagerPosition = effectivePos,
+                    selected = currentTab == AppTab.DOJO,
+                    contentDesc = "Pocket Dojo",
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(AppTab.DOJO) },
+                ) { tint, isSelected ->
+                    HomeDojoIcon(tint = tint, size = 24.dp, filled = isSelected)
+                }
+                DockIconButton(
+                    tabIndex = AppTab.ZCITY.ordinal,
+                    pagerPosition = effectivePos,
+                    selected = currentTab == AppTab.ZCITY,
+                    contentDesc = "Z-City Map and History",
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(AppTab.ZCITY) },
+                ) { tint, isSelected ->
+                    ZCityMapIcon(tint = tint, size = 24.dp, filled = isSelected)
+                }
+                DockIconButton(
+                    tabIndex = AppTab.SETTINGS.ordinal,
+                    pagerPosition = effectivePos,
+                    selected = currentTab == AppTab.SETTINGS,
+                    contentDesc = "Settings",
+                    reduceMotion = reduceMotion,
+                    onClick = { onSelectTab(AppTab.SETTINGS) },
+                ) { tint, isSelected ->
+                    SettingsGearIcon(tint = tint, size = 24.dp, filled = isSelected)
+                }
             }
         }
     }
@@ -438,6 +487,8 @@ fun OpmIconDock(
 
 @Composable
 private fun DockIconButton(
+    tabIndex: Int,
+    pagerPosition: Float,
     selected: Boolean,
     contentDesc: String,
     reduceMotion: Boolean,
@@ -448,26 +499,17 @@ private fun DockIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
+    val proximity = (1f - abs(pagerPosition - tabIndex)).coerceIn(0f, 1f)
     val scale by animateFloatAsState(
         targetValue = when {
-            isPressed -> 0.92f
-            selected -> 1.0f
-            else -> 0.97f
+            isPressed -> 0.90f
+            else -> 0.95f + proximity * 0.06f
         },
         animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
         label = "dockIconScale",
     )
-    val pillBg by animateColorAsState(
-        targetValue = if (selected) colors.heroGold else Color.Transparent,
-        animationSpec = if (reduceMotion) tween(0) else tween(OpmMotion.MicroFeedbackMs),
-        label = "dockPillBg",
-    )
-    // ALWAYS Navy ink on Hero Gold active pill
-    val iconTint by animateColorAsState(
-        targetValue = if (selected) colors.heroGoldInk else colors.dockInactiveIcon,
-        animationSpec = if (reduceMotion) tween(0) else tween(OpmMotion.MicroFeedbackMs),
-        label = "dockIconTint",
-    )
+    // Smooth color glide: ALWAYS Navy ink on Hero Gold active pill
+    val iconTint = lerp(colors.dockInactiveIcon, colors.heroGoldInk, proximity)
 
     Box(
         modifier = Modifier
@@ -477,7 +519,6 @@ private fun DockIconButton(
                 scaleY = scale
             }
             .clip(RoundedCornerShape(999.dp))
-            .background(pillBg)
             .semantics {
                 this.contentDescription = contentDesc
                 this.selected = selected
@@ -490,7 +531,7 @@ private fun DockIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        icon(iconTint, selected)
+        icon(iconTint, proximity > 0.5f)
     }
 }
 
@@ -527,7 +568,8 @@ fun OpmSceneWindow(
 }
 
 /**
- * Crisp flat container card with zero drop shadow (`shadowElevation = 0.dp`).
+ * Crisp flat container card with zero drop shadow (`shadowElevation = 0.dp`)
+ * and tactile press-scale feedback when clickable.
  */
 @Composable
 fun OpmFlatCard(
@@ -539,8 +581,26 @@ fun OpmFlatCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val reduceMotion = OpmTheme.reduceMotion
     val cardModifier = if (onClick != null) {
-        modifier.clip(shape).clickable(onClick = onClick)
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (isPressed) 0.98f else 1f,
+            animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+            label = "flatCardPressScale",
+        )
+        modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
     } else {
         modifier
     }
@@ -558,6 +618,8 @@ fun OpmFlatCard(
 
 /**
  * High-contrast flat status pill badge.
+ * Pass [onClick] to enable crisp tactile press-bounce + button semantics for interactive pills;
+ * omit [onClick] for calm read-only status tags.
  */
 @Composable
 fun OpmPillBadge(
@@ -568,10 +630,50 @@ fun OpmPillBadge(
     borderColor: Color? = null,
     textStyle: TextStyle = OpmTheme.typography.monoPill,
     leadingIcon: (@Composable (Color) -> Unit)? = null,
+    trailingIcon: (@Composable (Color) -> Unit)? = null,
+    contentDescription: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
+    val reduceMotion = OpmTheme.reduceMotion
     val shape = RoundedCornerShape(999.dp)
+
+    val interactiveModifier = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (isPressed) 0.93f else 1f,
+            animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+            label = "pillPressScale",
+        )
+        val dipOffset by animateDpAsState(
+            targetValue = if (isPressed) 1.5.dp else 0.dp,
+            animationSpec = if (reduceMotion) tween(0) else OpmMotion.TactilePress,
+            label = "pillPressDip",
+        )
+        Modifier
+            .offset(y = dipOffset)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics {
+                role = Role.Button
+                if (contentDescription != null) {
+                    this.contentDescription = contentDescription
+                }
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+    } else {
+        Modifier
+    }
+
     Row(
         modifier = modifier
+            .then(interactiveModifier)
             .clip(shape)
             .background(backgroundColor)
             .then(
@@ -591,11 +693,15 @@ fun OpmPillBadge(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (trailingIcon != null) {
+            trailingIcon(contentColor)
+        }
     }
 }
 
 /**
- * Sliding pill segmented toggle (`interior-tabs`).
+ * Sliding pill segmented toggle (`interior-tabs`) with smooth Hero Gold gliding indicator
+ * and optional tap-origin reporting for Circular-Reveal Theme Transitions.
  */
 @Composable
 fun <T> OpmSegmentedToggle(
@@ -603,56 +709,92 @@ fun <T> OpmSegmentedToggle(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    onSelectWithOrigin: ((T, Offset) -> Unit)? = null,
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
     val reduceMotion = OpmTheme.reduceMotion
     val shape = RoundedCornerShape(999.dp)
+    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
 
-    Row(
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.86f, stiffness = 480f),
+        label = "segmentedSlideIndex",
+    )
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surfaceTint)
             .border(1.5.dp, colors.borderSoft, shape)
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            val bg by animateColorAsState(
-                targetValue = if (isSelected) colors.heroGold else Color.Transparent,
-                animationSpec = if (reduceMotion) tween(0) else tween(160),
-                label = "segBg",
-            )
-            val fg by animateColorAsState(
-                targetValue = if (isSelected) colors.heroGoldInk else colors.inkMuted,
-                animationSpec = if (reduceMotion) tween(0) else tween(160),
-                label = "segFg",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(shape)
-                    .background(bg)
-                    .then(
-                        if (isSelected) Modifier.border(1.5.dp, colors.borderInk, shape) else Modifier,
-                    )
-                    .semantics {
-                        this.selected = isSelected
-                        this.role = Role.Tab
-                    }
-                    .clickable { onSelect(value) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = typography.bodyBold,
-                    color = fg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        val count = options.size.coerceAtLeast(1)
+        val spacing = 4.dp
+        val totalSpacing = spacing * (count - 1)
+        val segmentWidth = (maxWidth - totalSpacing) / count
+        val density = LocalDensity.current
+        val stepPx = with(density) { (segmentWidth + spacing).toPx() }
+
+        // Smooth gliding Hero Gold active pill
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(x = (animatedIndex * stepPx).roundToInt(), y = 0)
+                }
+                .width(segmentWidth)
+                .height(42.dp)
+                .clip(shape)
+                .background(colors.heroGold)
+                .border(1.5.dp, colors.borderInk, shape),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = value == selected
+                var optionCenter by remember { mutableStateOf(Offset.Unspecified) }
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) colors.heroGoldInk else colors.inkMuted,
+                    animationSpec = if (reduceMotion) tween(0) else tween(160),
+                    label = "segFg",
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .onGloballyPositioned { coords ->
+                            optionCenter = coords.boundsInRoot().center
+                        }
+                        .clip(shape)
+                        .semantics {
+                            this.selected = isSelected
+                            this.role = Role.Tab
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (onSelectWithOrigin != null) {
+                                onSelectWithOrigin(value, optionCenter)
+                            } else {
+                                onSelect(value)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = typography.bodyBold,
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -670,6 +812,7 @@ fun OpmCoPilotCard(
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
+    val reduceMotion = OpmTheme.reduceMotion
     val isRecovery = recommendation.type == CoPilotRecommendationType.RECOVERY_STEP_DOWN
 
     val tintBg = if (isRecovery) colors.matchaMintTint else colors.heroGoldTint
@@ -682,7 +825,11 @@ fun OpmCoPilotCard(
     }
 
     OpmFlatCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (reduceMotion) Modifier else Modifier.animateContentSize(OpmMotion.CardExpandSpring),
+            ),
         backgroundColor = tintBg,
         borderColor = borderColor,
         borderWidth = 2.dp,

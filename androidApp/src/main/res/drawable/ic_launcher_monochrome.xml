@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome Adaptive Icon (Android 13+ themed icon) -->
+    <path
+        android:fillColor="#14182B"
+        android:pathData="M31.5,38.6 A6.4,6.4 0 0,1 44.3,38.6 L44.3,50.8 A6.4,6.4 0 0,1 31.5,50.8 Z" />
+    <path
+        android:fillColor="#14182B"
+        android:pathData="M47.6,33.4 A6.4,6.4 0 0,1 60.4,33.4 L60.4,47.0 Q60.4,48.5 58.9,48.5 L54.0,48.5 Q51.0,48.5 48.9,49.5 Q47.6,50.0 47.6,48.6 Z" />
+    <path
+        android:fillColor="#14182B"
+        android:pathData="M63.7,38.6 A6.4,6.4 0 0,1 76.5,38.6 L76.5,53.2 Q76.5,54.8 75.1,53.9 Q70.0,50.0 64.9,49.1 Q63.7,48.9 63.7,47.5 Z" />
+    <path
+        android:fillColor="#14182B"
+        android:pathData="M31.5,59.8 Q31.5,58.4 32.8,59.1 Q37.9,61.6 43.0,59.1 Q44.3,58.4 44.3,59.8 L44.3,66.4 Q44.3,68.4 46.3,68.4 L61.8,68.4 A1.8,1.8 0 0,0 61.8,64.8 L54.0,64.8 A6.4,6.4 0 1,1 54.0,52.0 L61.2,52.0 A15.3,14.5 0 0,1 76.5,66.5 A14.5,14.5 0 0,1 62.0,81.0 L46.0,81.0 A14.5,14.5 0 0,1 31.5,66.5 Z" />
+</vector>

@@ -1,10 +1,29 @@
 package com.opmworkout.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +39,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,10 +46,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +82,7 @@ import com.opmworkout.ui.components.SkipIcon
 import com.opmworkout.ui.components.SparkleStarIcon
 import com.opmworkout.ui.components.SwapArrowsIcon
 import com.opmworkout.ui.components.TimerClockIcon
+import com.opmworkout.ui.theme.OpmMotion
 import com.opmworkout.ui.theme.OpmTheme
 import com.opmworkout.ui.theme.pillarTint
 import kotlinx.coroutines.delay
@@ -76,6 +97,7 @@ fun ActiveWorkoutScreen(
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
+    val reduceMotion = OpmTheme.reduceMotion
     val level = state.currentLevelSpec
     val session = state.activeSession ?: ActiveWorkoutSession(
         epochDay = state.todayEpochDay,
@@ -97,22 +119,13 @@ fun ActiveWorkoutScreen(
     val isPillarDone = session.isPillarComplete(selectedPillar, level)
     val isAllDone = session.isAllComplete(level)
     val overallProgress = session.progressFraction(level)
+    val progressPct = (overallProgress * 100).toInt()
 
-    val isSwapped = when (selectedPillar) {
-        PillarType.PULL -> session.sessionUseNoEquipmentPull && exercise.swapName != null
-        PillarType.CORE -> session.sessionUseClassicSitUps && exercise.swapName != null
-        PillarType.CARDIO -> session.sessionUseIndoorCardio && exercise.swapName != null
-        else -> false
-    }
-    val effectiveName = if (isSwapped) exercise.swapName ?: exercise.primaryName else exercise.primaryName
-    val effectiveSub = if (isSwapped) exercise.swapSubtitle ?: exercise.primarySubtitle else exercise.primarySubtitle
-
-    val swapChipText = when (selectedPillar) {
-        PillarType.PULL -> if (session.sessionUseNoEquipmentPull) "Using Towel Rows · Switch to Bar" else "Swap: Towel Rows (No Bar)"
-        PillarType.CORE -> if (session.sessionUseClassicSitUps) "Classic Sit-ups · Switch to Spine-Safe" else "Swap: Classic Sit-ups"
-        PillarType.CARDIO -> if (session.sessionUseIndoorCardio) "Indoor Swap · Switch to Outdoor Run" else "Swap: Indoor Cardio"
-        else -> null
-    }
+    val animatedOverallProgress by animateFloatAsState(
+        targetValue = overallProgress.coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.86f, stiffness = 340f),
+        label = "overallWorkoutProgress",
+    )
 
     Column(
         modifier = modifier
@@ -121,7 +134,7 @@ fun ActiveWorkoutScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // 1. Focused Top Bar + Overall Progress Bar
+        // 1. Focused Top Bar + Smoothly Animated Overall Progress Bar
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,9 +146,20 @@ fun ActiveWorkoutScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val backInteraction = remember { MutableInteractionSource() }
+                val backPressed by backInteraction.collectIsPressedAsState()
+                val backScale by animateFloatAsState(
+                    targetValue = if (backPressed) 0.90f else 1f,
+                    animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+                    label = "activeBackScale",
+                )
                 Box(
                     modifier = Modifier
                         .size(44.dp)
+                        .graphicsLayer {
+                            scaleX = backScale
+                            scaleY = backScale
+                        }
                         .clip(CircleShape)
                         .background(colors.surface)
                         .border(1.5.dp, colors.borderSoft, CircleShape)
@@ -143,7 +167,13 @@ fun ActiveWorkoutScreen(
                             contentDescription = "Back to Pocket Dojo"
                             role = Role.Button
                         }
-                        .clickable { store.closeActiveSession() },
+                        .clickable(
+                            interactionSource = backInteraction,
+                            indication = null,
+                        ) {
+                            store.triggerLightTick()
+                            store.closeActiveSession()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     BackArrowIcon(tint = colors.ink, size = 20.dp)
@@ -164,15 +194,53 @@ fun ActiveWorkoutScreen(
                     )
                 }
 
-                OpmPillBadge(
-                    text = "${(overallProgress * 100).toInt()}%",
-                    backgroundColor = if (isAllDone) colors.matchaMint else colors.heroGold,
-                    contentColor = if (isAllDone) colors.onAccentWhite else colors.heroGoldInk,
-                    borderColor = colors.borderInk,
+                // Animated numeric roll percentage pill
+                val pctBg by animateColorAsState(
+                    targetValue = if (isAllDone) colors.matchaMint else colors.heroGold,
+                    animationSpec = if (reduceMotion) tween(0) else tween(200),
+                    label = "pctPillBg",
                 )
+                val pctFg by animateColorAsState(
+                    targetValue = if (isAllDone) colors.onAccentWhite else colors.heroGoldInk,
+                    animationSpec = if (reduceMotion) tween(0) else tween(200),
+                    label = "pctPillFg",
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(pctBg)
+                        .border(1.5.dp, colors.borderInk, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedContent(
+                        targetState = progressPct,
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(tween(80)) togetherWith fadeOut(tween(60))
+                            } else {
+                                val up = targetState >= initialState
+                                (slideInVertically(tween(200)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(180))) togetherWith
+                                    (slideOutVertically(tween(160)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120)))
+                            }
+                        },
+                        label = "pctRoll",
+                    ) { pct ->
+                        Text(
+                            text = "$pct%",
+                            style = typography.monoPill,
+                            color = pctFg,
+                        )
+                    }
+                }
             }
 
-            // Overall flat progress bar
+            // Smoothly Animated Overall Flat Progress Bar
+            val barColor by animateColorAsState(
+                targetValue = if (isAllDone) colors.matchaMint else colors.heroGold,
+                animationSpec = if (reduceMotion) tween(0) else tween(220),
+                label = "overallBarColor",
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -183,15 +251,15 @@ fun ActiveWorkoutScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(overallProgress.coerceIn(0f, 1f))
+                        .fillMaxWidth(animatedOverallProgress.coerceIn(0f, 1f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isAllDone) colors.matchaMint else colors.heroGold),
+                        .background(barColor),
                 )
             }
         }
 
-        // 2. Horizontal 5-Pillar Pill Tabs
+        // 2. Horizontal 5-Pillar Pill Tabs with smooth color & press-scale transitions
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,25 +271,48 @@ fun ActiveWorkoutScreen(
                 val isSelected = pillar == selectedPillar
                 val done = session.isPillarComplete(pillar, level)
                 val pillShape = RoundedCornerShape(999.dp)
-                val bg = when {
-                    isSelected -> colors.heroGold
-                    done -> colors.matchaMintTint
-                    else -> colors.surface
-                }
-                val fg = when {
-                    isSelected -> colors.heroGoldInk
-                    done -> colors.mintOnTint
-                    else -> colors.inkMuted
-                }
-                val borderCol = when {
-                    isSelected -> colors.borderInk
-                    done -> colors.matchaMint
-                    else -> colors.borderSoft
-                }
+                val pillInteraction = remember { MutableInteractionSource() }
+                val pillPressed by pillInteraction.collectIsPressedAsState()
+                val pillScale by animateFloatAsState(
+                    targetValue = if (pillPressed) 0.93f else 1f,
+                    animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+                    label = "pillarTabScale",
+                )
+                val bg by animateColorAsState(
+                    targetValue = when {
+                        isSelected -> colors.heroGold
+                        done -> colors.matchaMintTint
+                        else -> colors.surface
+                    },
+                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                    label = "pillarTabBg",
+                )
+                val fg by animateColorAsState(
+                    targetValue = when {
+                        isSelected -> colors.heroGoldInk
+                        done -> colors.mintOnTint
+                        else -> colors.inkMuted
+                    },
+                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                    label = "pillarTabFg",
+                )
+                val borderCol by animateColorAsState(
+                    targetValue = when {
+                        isSelected -> colors.borderInk
+                        done -> colors.matchaMint
+                        else -> colors.borderSoft
+                    },
+                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                    label = "pillarTabBorder",
+                )
 
                 Row(
                     modifier = Modifier
                         .height(40.dp)
+                        .graphicsLayer {
+                            scaleX = pillScale
+                            scaleY = pillScale
+                        }
                         .clip(pillShape)
                         .background(bg)
                         .border(if (isSelected) 2.dp else 1.5.dp, borderCol, pillShape)
@@ -230,7 +321,10 @@ fun ActiveWorkoutScreen(
                             this.role = Role.Tab
                             this.contentDescription = "${pillar.displayName} pillar"
                         }
-                        .clickable { store.selectPillar(pillar) }
+                        .clickable(
+                            interactionSource = pillInteraction,
+                            indication = null,
+                        ) { store.selectPillar(pillar) }
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -249,7 +343,7 @@ fun ActiveWorkoutScreen(
             }
         }
 
-        // 3. Scrollable Exercise Core Content
+        // 3. Scrollable Exercise Core Content with Directional Pillar Slide + Numeric Roll
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -258,269 +352,373 @@ fun ActiveWorkoutScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Contextual Mini Scene Strip: Outdoor Z-City Riverside on RUN, Mascot/Dojo on Strength
-            if (selectedPillar == PillarType.CARDIO) {
-                OpmSceneWindow(
-                    drawable = Res.drawable.scene_zcity_riverside,
-                    contentDescription = "Z-City Riverside running track",
-                    height = 112.dp,
-                    cornerRadius = 20.dp,
-                    borderWidth = 2.dp,
-                ) {
-                    OpmPillBadge(
-                        text = if (session.sessionUseIndoorCardio) "INDOOR CARDIO MODE" else "Z-CITY OUTDOOR RUN",
-                        backgroundColor = colors.sceneOverlayDark,
-                        contentColor = colors.zCitySky,
-                        borderColor = colors.zCitySky,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(10.dp),
-                    )
+            AnimatedContent(
+                targetState = selectedPillar,
+                modifier = Modifier.fillMaxWidth(),
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(120)) togetherWith fadeOut(tween(100))
+                    } else {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { if (forward) it / 4 else -it / 4 } +
+                            fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { if (forward) -it / 4 else it / 4 } +
+                                fadeOut(tween(140)))
+                    }
+                },
+                label = "activePillarContent",
+            ) { pillar ->
+                val pillarExercise = level.exerciseFor(pillar)
+                val pillarCompletedSets = session.completedSetsFor(pillar)
+                val pillarTotalSets = session.totalSetsFor(pillar, level)
+                val pillarDone = session.isPillarComplete(pillar, level)
+
+                val isSwapped = when (pillar) {
+                    PillarType.PULL -> session.sessionUseNoEquipmentPull && pillarExercise.swapName != null
+                    PillarType.CORE -> session.sessionUseClassicSitUps && pillarExercise.swapName != null
+                    PillarType.CARDIO -> session.sessionUseIndoorCardio && pillarExercise.swapName != null
+                    else -> false
                 }
-            } else {
-                OpmFlatCard(
+                val effectiveName = if (isSwapped) pillarExercise.swapName ?: pillarExercise.primaryName else pillarExercise.primaryName
+                val effectiveSub = if (isSwapped) pillarExercise.swapSubtitle ?: pillarExercise.primarySubtitle else pillarExercise.primarySubtitle
+
+                val swapChipText = when (pillar) {
+                    PillarType.PULL -> if (session.sessionUseNoEquipmentPull) "Using Towel Rows · Switch to Bar" else "Swap: Towel Rows (No Bar)"
+                    PillarType.CORE -> if (session.sessionUseClassicSitUps) "Classic Sit-ups · Switch to Spine-Safe" else "Swap: Classic Sit-ups"
+                    PillarType.CARDIO -> if (session.sessionUseIndoorCardio) "Indoor Swap · Switch to Outdoor Run" else "Swap: Indoor Cardio"
+                    else -> null
+                }
+
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = colors.pillarTint(selectedPillar),
-                    borderColor = colors.borderInk,
-                    borderWidth = 2.dp,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.mascot_hero_pop),
-                            contentDescription = "Dojo Hero cheering",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.5.dp, colors.borderInk, RoundedCornerShape(14.dp)),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${selectedPillar.displayName.uppercase()} PILLAR · DOJO FOCUS",
-                                style = typography.monoPill,
-                                color = colors.inkMuted,
+                    // Contextual Mini Scene Strip: Outdoor Z-City Riverside on RUN, Mascot/Dojo on Strength
+                    if (pillar == PillarType.CARDIO) {
+                        OpmSceneWindow(
+                            drawable = Res.drawable.scene_zcity_riverside,
+                            contentDescription = "Z-City Riverside running track",
+                            height = 112.dp,
+                            cornerRadius = 20.dp,
+                            borderWidth = 2.dp,
+                        ) {
+                            OpmPillBadge(
+                                text = if (session.sessionUseIndoorCardio) "INDOOR CARDIO MODE" else "Z-CITY OUTDOOR RUN",
+                                backgroundColor = colors.sceneOverlayDark,
+                                contentColor = colors.zCitySky,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp),
                             )
-                            Spacer(Modifier.height(2.dp))
+                        }
+                    } else {
+                        OpmFlatCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            backgroundColor = colors.pillarTint(pillar),
+                            borderColor = colors.borderInk,
+                            borderWidth = 2.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Image(
+                                    painter = painterResource(Res.drawable.mascot_hero_pop),
+                                    contentDescription = "Dojo Hero cheering",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .border(1.5.dp, colors.borderInk, RoundedCornerShape(14.dp)),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${pillar.displayName.uppercase()} PILLAR · DOJO FOCUS",
+                                        style = typography.monoPill,
+                                        color = colors.inkMuted,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = effectiveSub,
+                                        style = typography.bodyBold,
+                                        color = colors.ink,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Exercise Title + 1-Tap Swap Pill
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AnimatedContent(
+                            targetState = effectiveName,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                            label = "exerciseTitleSwap",
+                        ) { title ->
+                            Text(
+                                text = title,
+                                style = typography.headline,
+                                color = colors.ink,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        if (pillar == PillarType.CARDIO) {
                             Text(
                                 text = effectiveSub,
-                                style = typography.bodyBold,
-                                color = colors.ink,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                style = typography.body,
+                                color = colors.inkMuted,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        if (swapChipText != null) {
+                            OpmPillBadge(
+                                text = swapChipText,
+                                backgroundColor = colors.zCitySkyTint,
+                                contentColor = colors.skyOnTint,
+                                borderColor = colors.zCitySky,
+                                textStyle = typography.label,
+                                leadingIcon = { tint -> SwapArrowsIcon(tint = tint, size = 16.dp) },
+                                onClick = {
+                                    when (pillar) {
+                                        PillarType.PULL -> store.toggleSessionPullSwap()
+                                        PillarType.CORE -> store.toggleSessionCoreSwap()
+                                        PillarType.CARDIO -> store.toggleSessionCardioSwap()
+                                        else -> Unit
+                                    }
+                                },
                             )
                         }
                     }
-                }
-            }
 
-            // Exercise Title + 1-Tap Swap Pill
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = effectiveName,
-                    style = typography.headline,
-                    color = colors.ink,
-                    textAlign = TextAlign.Center,
-                )
-
-                if (selectedPillar == PillarType.CARDIO) {
-                    Text(
-                        text = effectiveSub,
-                        style = typography.body,
-                        color = colors.inkMuted,
-                        textAlign = TextAlign.Center,
+                    // Giant Tabular Rep / Distance Hero Counter with Numeric Roll
+                    val cardBg by animateColorAsState(
+                        targetValue = if (pillarDone) colors.matchaMintTint else colors.surface,
+                        animationSpec = if (reduceMotion) tween(0) else tween(220),
+                        label = "heroCounterBg",
                     )
-                }
+                    val cardBorder by animateColorAsState(
+                        targetValue = if (pillarDone) colors.matchaMint else colors.borderInk,
+                        animationSpec = if (reduceMotion) tween(0) else tween(220),
+                        label = "heroCounterBorder",
+                    )
 
-                if (swapChipText != null) {
-                    val swapShape = RoundedCornerShape(999.dp)
-                    Row(
+                    OpmFlatCard(
                         modifier = Modifier
-                            .clip(swapShape)
-                            .background(colors.zCitySkyTint)
-                            .border(1.5.dp, colors.zCitySky, swapShape)
-                            .semantics { role = Role.Button }
-                            .clickable {
-                                when (selectedPillar) {
-                                    PillarType.PULL -> store.toggleSessionPullSwap()
-                                    PillarType.CORE -> store.toggleSessionCoreSwap()
-                                    PillarType.CARDIO -> store.toggleSessionCardioSwap()
-                                    else -> Unit
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .fillMaxWidth()
+                            .then(
+                                if (reduceMotion) Modifier else Modifier.animateContentSize(OpmMotion.CardExpandSpring),
+                            ),
+                        backgroundColor = cardBg,
+                        borderColor = cardBorder,
+                        borderWidth = 2.dp,
                     ) {
-                        SwapArrowsIcon(tint = colors.skyOnTint, size = 16.dp)
-                        Text(
-                            text = swapChipText,
-                            style = typography.label,
-                            color = colors.skyOnTint,
-                        )
-                    }
-                }
-            }
-
-            // Giant Tabular Rep / Distance Hero Counter
-            OpmFlatCard(
-                modifier = Modifier.fillMaxWidth(),
-                backgroundColor = if (isPillarDone) colors.matchaMintTint else colors.surface,
-                borderColor = if (isPillarDone) colors.matchaMint else colors.borderInk,
-                borderWidth = 2.dp,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp, horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val bigNumber = when (selectedPillar) {
-                        PillarType.CARDIO -> if (session.sessionUseIndoorCardio) {
-                            "${exercise.indoorMinutes ?: 15} min"
-                        } else {
-                            exercise.formatDistance(state.preferences.useMiles)
-                        }
-                        else -> "${exercise.setPrescription.repsPerSet}"
-                    }
-
-                    val counterCaption = when (selectedPillar) {
-                        PillarType.CARDIO -> if (isPillarDone) "Cardio goal completed!" else exercise.setPrescription.label
-                        else -> if (isPillarDone) {
-                            "All $totalSets sets done · ${exercise.targetReps} total reps!"
-                        } else {
-                            "reps this set · Set ${(completedSets + 1).coerceAtMost(totalSets)} of $totalSets · ${exercise.targetReps} total"
-                        }
-                    }
-
-                    Text(
-                        text = bigNumber,
-                        style = typography.monoHero,
-                        color = if (isPillarDone) colors.mintOnTint else colors.ink,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = counterCaption,
-                        style = typography.bodyBold,
-                        color = colors.inkMuted,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    if (!isSwapped && !exercise.bonusHoldLabel.isNullOrBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        OpmPillBadge(
-                            text = "BONUS ${exercise.bonusHoldLabel}",
-                            backgroundColor = colors.matchaMintTint,
-                            contentColor = colors.mintOnTint,
-                            borderColor = colors.matchaMint,
-                        )
-                    }
-                }
-            }
-
-            // Interactive Set Breakdown Chips
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "TAP A SET TO CHECK OFF",
-                    style = typography.monoPill,
-                    color = colors.inkMuted,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(totalSets) { index ->
-                        val setDone = index < completedSets
-                        val isNext = index == completedSets && !isPillarDone
-                        val chipLabel = if (selectedPillar == PillarType.CARDIO) {
-                            if (totalSets == 1) "Complete Session" else "Split ${index + 1}"
-                        } else {
-                            "Set ${index + 1} · ${exercise.setPrescription.repsPerSet}"
-                        }
-                        val chipShape = RoundedCornerShape(14.dp)
-                        val chipBg = when {
-                            setDone -> colors.matchaMint
-                            isNext -> colors.heroGold
-                            else -> colors.surfaceTint
-                        }
-                        val chipFg = when {
-                            setDone -> colors.onAccentWhite
-                            isNext -> colors.heroGoldInk
-                            else -> colors.inkMuted
-                        }
-                        val chipBorder = when {
-                            setDone -> colors.matchaMintLip
-                            isNext -> colors.borderInk
-                            else -> colors.borderSoft
-                        }
-
-                        Row(
+                        Column(
                             modifier = Modifier
-                                .height(44.dp)
-                                .clip(chipShape)
-                                .background(chipBg)
-                                .border(if (isNext) 2.dp else 1.5.dp, chipBorder, chipShape)
-                                .semantics {
-                                    role = Role.Checkbox
-                                    selected = setDone
-                                }
-                                .clickable { store.toggleSetChip(selectedPillar, index) }
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (setDone) {
-                                CheckmarkIcon(tint = chipFg, size = 15.dp)
+                            val bigNumber = when (pillar) {
+                                PillarType.CARDIO -> if (session.sessionUseIndoorCardio) {
+                                    "${pillarExercise.indoorMinutes ?: 15} min"
+                                } else {
+                                    pillarExercise.formatDistance(state.preferences.useMiles)
+                                }
+                                else -> "${pillarExercise.setPrescription.repsPerSet}"
                             }
-                            Text(
-                                text = chipLabel,
-                                style = typography.monoPill,
-                                color = chipFg,
-                            )
+
+                            val counterCaption = when (pillar) {
+                                PillarType.CARDIO -> if (pillarDone) "Cardio goal completed!" else pillarExercise.setPrescription.label
+                                else -> if (pillarDone) {
+                                    "All $pillarTotalSets sets done · ${pillarExercise.targetReps} total reps!"
+                                } else {
+                                    "reps this set · Set ${(pillarCompletedSets + 1).coerceAtMost(pillarTotalSets)} of $pillarTotalSets · ${pillarExercise.targetReps} total"
+                                }
+                            }
+
+                            AnimatedContent(
+                                targetState = Triple(bigNumber, pillarCompletedSets, pillarDone),
+                                transitionSpec = {
+                                    if (reduceMotion) {
+                                        fadeIn(tween(100)) togetherWith fadeOut(tween(80))
+                                    } else {
+                                        val forward = targetState.second >= initialState.second
+                                        (slideInVertically(tween(220, easing = FastOutSlowInEasing)) { if (forward) it / 3 else -it / 3 } +
+                                            fadeIn(tween(200))) togetherWith
+                                            (slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { if (forward) -it / 3 else it / 3 } +
+                                                fadeOut(tween(140)))
+                                    }
+                                },
+                                label = "repCounterRoll",
+                            ) { (displayValue, _, doneFlag) ->
+                                Text(
+                                    text = displayValue,
+                                    style = typography.monoHero,
+                                    color = if (doneFlag) colors.mintOnTint else colors.ink,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+
+                            AnimatedContent(
+                                targetState = counterCaption,
+                                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                                label = "counterCaptionRoll",
+                            ) { caption ->
+                                Text(
+                                    text = caption,
+                                    style = typography.bodyBold,
+                                    color = colors.inkMuted,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+
+                            if (!isSwapped && !pillarExercise.bonusHoldLabel.isNullOrBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                OpmPillBadge(
+                                    text = "BONUS ${pillarExercise.bonusHoldLabel}",
+                                    backgroundColor = colors.matchaMintTint,
+                                    contentColor = colors.mintOnTint,
+                                )
+                            }
+                        }
+                    }
+
+                    // Interactive Set Breakdown Chips
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "TAP A SET TO CHECK OFF",
+                            style = typography.monoPill,
+                            color = colors.inkMuted,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            repeat(pillarTotalSets) { index ->
+                                val setDone = index < pillarCompletedSets
+                                val isNext = index == pillarCompletedSets && !pillarDone
+                                val chipLabel = if (pillar == PillarType.CARDIO) {
+                                    if (pillarTotalSets == 1) "Complete Session" else "Split ${index + 1}"
+                                } else {
+                                    "Set ${index + 1} · ${pillarExercise.setPrescription.repsPerSet}"
+                                }
+                                val chipShape = RoundedCornerShape(14.dp)
+                                val chipInteraction = remember { MutableInteractionSource() }
+                                val chipPressed by chipInteraction.collectIsPressedAsState()
+                                val chipScale by animateFloatAsState(
+                                    targetValue = if (chipPressed) 0.92f else 1f,
+                                    animationSpec = if (reduceMotion) tween(0) else OpmMotion.TabSlide,
+                                    label = "setChipScale",
+                                )
+                                val chipBg by animateColorAsState(
+                                    targetValue = when {
+                                        setDone -> colors.matchaMint
+                                        isNext -> colors.heroGold
+                                        else -> colors.surfaceTint
+                                    },
+                                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                                    label = "setChipBg",
+                                )
+                                val chipFg by animateColorAsState(
+                                    targetValue = when {
+                                        setDone -> colors.onAccentWhite
+                                        isNext -> colors.heroGoldInk
+                                        else -> colors.inkMuted
+                                    },
+                                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                                    label = "setChipFg",
+                                )
+                                val chipBorder by animateColorAsState(
+                                    targetValue = when {
+                                        setDone -> colors.matchaMintLip
+                                        isNext -> colors.borderInk
+                                        else -> colors.borderSoft
+                                    },
+                                    animationSpec = if (reduceMotion) tween(0) else tween(180),
+                                    label = "setChipBorder",
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .graphicsLayer {
+                                            scaleX = chipScale
+                                            scaleY = chipScale
+                                        }
+                                        .clip(chipShape)
+                                        .background(chipBg)
+                                        .border(if (isNext) 2.dp else 1.5.dp, chipBorder, chipShape)
+                                        .semantics {
+                                            role = Role.Checkbox
+                                            selected = setDone
+                                        }
+                                        .clickable(
+                                            interactionSource = chipInteraction,
+                                            indication = null,
+                                        ) { store.toggleSetChip(pillar, index) }
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (setDone) {
+                                        CheckmarkIcon(tint = chipFg, size = 15.dp)
+                                    }
+                                    Text(
+                                        text = chipLabel,
+                                        style = typography.monoPill,
+                                        color = chipFg,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Live Rest Timer Card (or quick start button when idle on strength sets)
-            if (session.isRestTimerRunning || session.restTimerRemainingSeconds > 0) {
+            // Live Rest Timer Card (smooth AnimatedVisibility)
+            val showRestCard = session.isRestTimerRunning || session.restTimerRemainingSeconds > 0
+            AnimatedVisibility(
+                visible = showRestCard,
+                enter = fadeIn(tween(200)) + expandVertically(),
+                exit = fadeOut(tween(160)) + shrinkVertically(),
+            ) {
                 RestTimerCard(
                     remainingSeconds = session.restTimerRemainingSeconds,
                     totalSeconds = session.restTimerTotalSeconds.coerceAtLeast(1),
                     onAddFifteen = { store.addRestSeconds(15) },
                     onSkip = { store.skipRestTimer() },
                 )
-            } else if (exercise.setPrescription.restSeconds > 0 && !isPillarDone) {
-                val quickShape = RoundedCornerShape(999.dp)
-                Row(
-                    modifier = Modifier
-                        .clip(quickShape)
-                        .background(colors.surfaceTint)
-                        .border(1.5.dp, colors.borderSoft, quickShape)
-                        .clickable { store.startRestTimer(exercise.setPrescription.restSeconds) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    TimerClockIcon(tint = colors.inkMuted, size = 16.dp)
-                    Text(
-                        text = "Start ${exercise.setPrescription.restSeconds}s Rest Timer",
-                        style = typography.label,
-                        color = colors.inkMuted,
-                    )
-                }
+            }
+
+            AnimatedVisibility(
+                visible = !showRestCard && exercise.setPrescription.restSeconds > 0 && !isPillarDone,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(120)),
+            ) {
+                OpmPillBadge(
+                    text = "Start ${exercise.setPrescription.restSeconds}s Rest Timer",
+                    backgroundColor = colors.surfaceTint,
+                    contentColor = colors.inkMuted,
+                    borderColor = colors.borderSoft,
+                    textStyle = typography.label,
+                    leadingIcon = { tint -> TimerClockIcon(tint = tint, size = 16.dp) },
+                    onClick = { store.startRestTimer(exercise.setPrescription.restSeconds) },
+                )
             }
         }
 
@@ -585,10 +783,16 @@ private fun RestTimerCard(
 ) {
     val colors = OpmTheme.colors
     val typography = OpmTheme.typography
+    val reduceMotion = OpmTheme.reduceMotion
     val mins = remainingSeconds / 60
     val secs = remainingSeconds % 60
     val formatted = "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
     val fraction = (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = if (reduceMotion) tween(0) else tween(350, easing = FastOutSlowInEasing),
+        label = "restTimerFill",
+    )
 
     OpmFlatCard(
         modifier = Modifier.fillMaxWidth(),
@@ -626,40 +830,29 @@ private fun RestTimerCard(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // +15s Pill
-                    Row(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surface)
-                            .border(1.5.dp, colors.zCitySky, RoundedCornerShape(12.dp))
-                            .clickable(onClick = onAddFifteen)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        PlusIcon(tint = colors.ink, size = 14.dp)
-                        Text(text = "15s", style = typography.monoPill, color = colors.ink)
-                    }
+                    OpmPillBadge(
+                        text = "15s",
+                        backgroundColor = colors.surface,
+                        contentColor = colors.ink,
+                        borderColor = colors.zCitySky,
+                        leadingIcon = { tint -> PlusIcon(tint = tint, size = 14.dp) },
+                        onClick = onAddFifteen,
+                    )
 
                     // Skip Pill
-                    Row(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.zCitySky)
-                            .border(1.5.dp, colors.borderInk, RoundedCornerShape(12.dp))
-                            .clickable(onClick = onSkip)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        SkipIcon(tint = colors.onAccentWhite, size = 14.dp)
-                        Text(text = "Skip", style = typography.label, color = colors.onAccentWhite)
-                    }
+                    OpmPillBadge(
+                        text = "Skip",
+                        backgroundColor = colors.zCitySky,
+                        contentColor = colors.onAccentWhite,
+                        borderColor = colors.borderInk,
+                        textStyle = typography.label,
+                        leadingIcon = { tint -> SkipIcon(tint = tint, size = 14.dp) },
+                        onClick = onSkip,
+                    )
                 }
             }
 
-            // Flat countdown bar
+            // Smoothly animated flat countdown bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -670,7 +863,7 @@ private fun RestTimerCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(fraction)
+                        .fillMaxWidth(animatedFraction.coerceIn(0f, 1f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(999.dp))
                         .background(colors.zCitySky),
